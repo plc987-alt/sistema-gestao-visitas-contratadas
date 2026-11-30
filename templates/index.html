@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPFL Energia | Gestão de Visitas e Performance de Contratadas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F4F7FA; color: #1E293B; }
+        .cpfl-navy { background-color: #003366; }
+        .cpfl-navy-text { color: #003366; }
+        .cpfl-blue { background-color: #0091D5; }
+        .cpfl-blue-text { color: #0091D5; }
+        .cpfl-green { background-color: #78BE20; }
+        .cpfl-green-text { color: #78BE20; }
+        .cpfl-gradient { background: linear-gradient(90deg, #E31C24 0%, #F39200 32%, #78BE20 66%, #0091D5 100%); }
+        #mapaOperacional { height: 350px; width: 100%; border-radius: 0.5rem; z-index: 1; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; padding: 0 !important; }
+            #sec-relatorio { display: block !important; }
+            #area-relatorio { box-shadow: none !important; border: none !important; width: 100% !important; max-width: 100% !important; }
+            .page-break { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- FAIXA SUPERIOR INSTITUCIONAL CPFL -->
+    <div class="cpfl-gradient h-1.5 w-full no-print"></div>
+    <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-4">
+            <!-- Logo Oficial CPFL Energia -->
+            <div class="flex items-center gap-4 cursor-pointer" onclick="mudarTela('dashboard')">
+                <img src="/static/logo_cpfl.png" alt="CPFL Energia" class="h-12 w-auto object-contain"
+                     onerror="this.style.display='none'; document.getElementById('logoSvgFallback').style.display='block';">
+                <svg id="logoSvgFallback" style="display:none;" width="145" height="58" viewBox="0 0 360 145" xmlns="http://www.w3.org/2000/svg" aria-label="CPFL Energia">
+                    <path d="M175 34 C238 31, 296 17, 342 2 L333 16 C288 33, 230 45, 166 46 Z" fill="#78BE20"/>
+                    <path d="M12 52 C110 56, 212 48, 286 26 L277 40 C204 62, 102 68, 4 64 Z" fill="#E31C24"/>
+                    <path d="M216 62 C256 55, 294 43, 322 27 L315 40 C286 56, 249 67, 208 73 Z" fill="#F39200"/>
+                    <text x="48" y="114" font-family="Arial Black, Inter, sans-serif" font-weight="900" font-style="italic" font-size="56" fill="#0091D5" letter-spacing="1">CPFL</text>
+                    <text x="92" y="138" font-family="Inter, Arial, sans-serif" font-weight="800" font-style="italic" font-size="24" fill="#0091D5" letter-spacing="3.5">ENERGIA</text>
+                </svg>
+
+                <div class="hidden md:block border-l border-slate-200 pl-4">
+                    <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-50 cpfl-navy-text border border-sky-200">
+                        Gestão de Contratadas & Campo
+                    </span>
+                    <p class="text-[11px] text-slate-500 mt-1">SGI • Visita Técnica • CSC Itinerante</p>
+                </div>
+            </div>
+
+            <!-- Botões de Cadastro e Nova Avaliação -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="abrirModal('modalEmpresa')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition">
+                    + Empresas / Bases
+                </button>
+                <button onclick="abrirModal('modalColaborador')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition">
+                    + Colaboradores
+                </button>
+                <button onclick="abrirModal('modalPergunta')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition">
+                    + Perguntas & Pesos
+                </button>
+                <button onclick="abrirModal('modalAgendar')" class="bg-sky-50 hover:bg-sky-100 cpfl-navy-text border border-sky-300 px-3 py-2 rounded-lg text-xs font-bold transition">
+                    + Agendar Cronograma
+                </button>
+                <button onclick="abrirModalNovaAvaliacao()" class="cpfl-navy hover:bg-[#002244] text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm transition">
+                    + Nova Avaliação / Relatório
+                </button>
+            </div>
+        </div>
+
+        <!-- Sub-barra de Navegação -->
+        <div class="bg-slate-50 border-t border-slate-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-6 text-xs font-semibold">
+                <button onclick="mudarTela('dashboard')" id="nav-dashboard" class="py-2.5 border-b-2 border-[#0091D5] cpfl-navy-text">
+                    Painel Gerencial, Cronograma & Mapa
+                </button>
+                <button onclick="mudarTela('avaliacao')" id="nav-avaliacao" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 hidden">
+                    Formulário de Avaliação em Campo
+                </button>
+                <button onclick="mudarTela('relatorio')" id="nav-relatorio" class="py-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 hidden">
+                    Relatório Executivo (PDF)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 1: PAINEL GERENCIAL, CRONOGRAMA E MAPA                           -->
+    <!-- ===================================================================== -->
+    <main id="sec-dashboard" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 w-full">
+
+        <!-- FILTROS GERENCIAIS -->
+        <section class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Tipo de Pesquisa</label>
+                    <select id="filtroTipoPesquisa" onchange="carregarDados()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold cpfl-navy-text bg-sky-50/50">
+                        <option value="TODOS">Todos os Tipos</option>
+                        <option value="SGI">SGI</option>
+                        <option value="Visita">Visita</option>
+                        <option value="CSC Itinerante">CSC Itinerante</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Estado (UF)</label>
+                    <select id="filtroUF" onchange="document.getElementById('filtroCidade').value='TODAS'; carregarDados();" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold bg-slate-50">
+                        <option value="TODOS">SP e RS</option>
+                        <option value="SP">São Paulo (SP)</option>
+                        <option value="RS">Rio Grande do Sul (RS)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Cidade Cadastrada</label>
+                    <select id="filtroCidade" onchange="carregarDados()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium bg-slate-50">
+                        <option value="TODAS">Todas as Cidades</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Data Inicial</label>
+                    <input type="date" id="filtroDataInicio" value="2026-01-01" onchange="carregarDados()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-slate-50">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Data Final</label>
+                    <input type="date" id="filtroDataFim" value="2026-12-31" onchange="carregarDados()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-slate-50">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Agrupamento Gráfico</label>
+                    <div class="grid grid-cols-3 bg-slate-100 p-1 rounded-lg border border-slate-200 text-[11px] font-semibold">
+                        <button type="button" onclick="mudarGranularidade('semanal')" id="btn-semanal" class="py-1 rounded text-slate-600">Semana</button>
+                        <button type="button" onclick="mudarGranularidade('mensal')" id="btn-mensal" class="py-1 rounded cpfl-navy text-white shadow-sm">Mês</button>
+                        <button type="button" onclick="mudarGranularidade('anual')" id="btn-anual" class="py-1 rounded text-slate-600">Ano</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CARDS DE KPIs -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#003366]">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold uppercase text-slate-500">Visitas Realizadas</span>
+                    <span id="kpiBadgeExecucao" class="text-xs font-bold px-2 py-0.5 rounded bg-sky-100 cpfl-navy-text">0%</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span id="kpiRealizadas" class="text-3xl font-extrabold cpfl-navy-text">0</span>
+                    <span id="kpiPlanejadas" class="text-xs text-slate-500">/ 0 planejadas</span>
+                </div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                    <div id="kpiBarraExecucao" class="cpfl-blue h-1.5 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#78BE20]">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold uppercase text-slate-500">Aderência Média</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Meta: 85%</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span id="kpiAderencia" class="text-3xl font-extrabold text-slate-800">0%</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-3">Índice ponderado pelos pesos ativos</p>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#0091D5]">
+                <span class="text-xs font-bold uppercase text-slate-500">Volume por Modalidade</span>
+                <div class="mt-2 grid grid-cols-3 gap-1 text-center">
+                    <div class="bg-slate-50 rounded p-1.5 border">
+                        <div class="text-[10px] text-slate-500">SGI</div>
+                        <div id="kpiQtdSgi" class="font-bold text-sm cpfl-navy-text">0</div>
+                    </div>
+                    <div class="bg-slate-50 rounded p-1.5 border">
+                        <div class="text-[10px] text-slate-500">Visita</div>
+                        <div id="kpiQtdVisita" class="font-bold text-sm cpfl-blue-text">0</div>
+                    </div>
+                    <div class="bg-slate-50 rounded p-1.5 border">
+                        <div class="text-[10px] text-slate-500">CSC Itin.</div>
+                        <div id="kpiQtdCsc" class="font-bold text-sm cpfl-green-text">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#E31C24]">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold uppercase text-slate-500">Bases em Atenção</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded bg-red-100 text-red-700">< 80%</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span id="kpiCriticas" class="text-3xl font-extrabold text-red-600">0</span>
+                    <span class="text-xs text-slate-500">bases críticas</span>
+                </div>
+                <p id="kpiCriticasDesc" class="text-[11px] text-slate-500 mt-3 truncate">Nenhuma base crítica</p>
+            </div>
+        </section>
+
+        <!-- GRÁFICO DE EVOLUÇÃO + MAPA GEOGRÁFICO -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap justify-between items-start gap-2 mb-4">
+                        <div>
+                            <h2 class="text-base font-bold cpfl-navy-text">Evolução do Cronograma: Planejado × Realizado</h2>
+                            <p class="text-xs text-slate-500">Acompanhamento de volume e média de aderência (%) por período</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-slate-300 inline-block"></span> Planejado</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm cpfl-blue inline-block"></span> Realizado</span>
+                            <span class="flex items-center gap-1"><span class="w-3 h-0.5 cpfl-green inline-block"></span> Aderência %</span>
+                        </div>
+                    </div>
+                    <div class="relative h-72">
+                        <canvas id="graficoCronograma"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mapa Geográfico Funcional (Esri World Street Map) -->
+            <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                <div class="flex justify-between items-start mb-3">
+                    <div>
+                        <h2 class="text-base font-bold cpfl-navy-text">Mapa Geográfico de Cidades & Regiões</h2>
+                        <p class="text-xs text-slate-500">Selecione a cidade no filtro ou clique no pino no mapa</p>
+                    </div>
+                    <span id="badgeCidadeMapa" class="text-xs font-bold px-2.5 py-1 rounded bg-sky-50 cpfl-blue-text border border-sky-200">
+                        Todas as Cidades
+                    </span>
+                </div>
+
+                <div id="mapaOperacional" class="border border-slate-300"></div>
+
+                <div class="mt-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold uppercase text-slate-600">Regiões / Bases Cadastradas</span>
+                        <span id="contadorRegioes" class="text-[11px] font-semibold text-slate-500">0 localidades</span>
+                    </div>
+                    <div id="listaRegioesMapa" class="space-y-2 max-h-36 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CRONOGRAMA E HISTÓRICO DE AVALIAÇÕES -->
+        <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                <div>
+                    <h2 class="text-base font-bold cpfl-navy-text">Cronograma e Histórico de Avaliações Realizadas</h2>
+                    <p class="text-xs text-slate-500">Inicie avaliações agendadas ou gere o Relatório Executivo em PDF das inspeções concluídas</p>
+                </div>
+                <button onclick="abrirModalNovaAvaliacao()" class="cpfl-navy text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                    + Nova Avaliação / Relatório
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+                            <th class="py-2.5 px-3">Data</th>
+                            <th class="py-2.5 px-3">Modalidade</th>
+                            <th class="py-2.5 px-3">Empresa Contratada</th>
+                            <th class="py-2.5 px-3">Cidade / Região</th>
+                            <th class="py-2.5 px-3">Avaliador</th>
+                            <th class="py-2.5 px-3">Status</th>
+                            <th class="py-2.5 px-3">Aderência</th>
+                            <th class="py-2.5 px-3 text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaAvaliacoes" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 2: FORMULÁRIO DE AVALIAÇÃO EM CAMPO (ATÉ 2 FOTOS POR PERGUNTA)   -->
+    <!-- ===================================================================== -->
+    <section id="sec-avaliacao" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6 w-full">
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex flex-wrap justify-between items-center border-b border-slate-200 pb-4 mb-6 gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="badgeTipoAvaliacao" class="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded cpfl-navy text-white">SGI</span>
+                        <span class="text-xs font-semibold text-slate-500" id="infoCabecalhoAvaliacao"></span>
+                    </div>
+                    <h2 id="tituloAvaliacao" class="text-xl font-bold cpfl-navy-text mt-1">Checklist de Verificação</h2>
+                </div>
+                <button onclick="mudarTela('dashboard')" class="text-xs font-semibold text-slate-500 hover:text-slate-800 border px-3 py-1.5 rounded">
+                    Voltar ao Painel
+                </button>
+            </div>
+
+            <form id="formAvaliacaoCampo" enctype="multipart/form-data" class="space-y-5">
+                <input type="hidden" name="avaliacao_id" id="hiddenAvaliacaoId" value="NOVA">
+                <input type="hidden" name="tipo_pesquisa" id="hiddenTipoPesquisa">
+                <input type="hidden" name="localidade_id" id="hiddenLocalidadeId">
+                <input type="hidden" name="colaborador_id" id="hiddenColaboradorId">
+                <input type="hidden" name="data_visita" id="hiddenDataVisita">
+
+                <div id="containerPerguntasAvaliacao" class="space-y-4"></div>
+
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                    <label class="block text-xs font-bold uppercase text-slate-700 mb-2">Parecer Técnico e Observações Gerais</label>
+                    <textarea name="observacoes_gerais" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white" placeholder="Registre constatações gerais, prazos de regularização e destaques..."></textarea>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="mudarTela('dashboard')" class="px-4 py-2.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="cpfl-green hover:opacity-95 text-white font-bold px-6 py-2.5 rounded-lg text-sm shadow-sm transition">
+                        Salvar Avaliação & Gerar Relatório PDF
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TELA 3: RELATÓRIO EXECUTIVO PARA IMPRESSÃO / PDF                      -->
+    <!-- ===================================================================== -->
+    <section id="sec-relatorio" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-4 w-full">
+        <div class="flex justify-between items-center no-print">
+            <button onclick="mudarTela('dashboard')" class="bg-slate-700 text-white px-4 py-2 rounded-lg text-xs font-semibold">
+                ← Voltar ao Painel Gerencial
+            </button>
+            <button onclick="window.print()" class="cpfl-navy hover:bg-[#002244] text-white font-bold px-5 py-2 rounded-lg text-xs shadow">
+                Salvar / Imprimir Relatório em PDF
+            </button>
+        </div>
+
+        <div id="area-relatorio" class="bg-white p-8 rounded-xl shadow border border-slate-200 space-y-6">
+            <div class="border-b-2 border-[#003366] pb-4 flex flex-wrap justify-between items-center gap-4">
+                <div class="flex items-center gap-4">
+                    <img src="/static/logo_cpfl.png" alt="CPFL Energia" class="h-11 w-auto object-contain"
+                         onerror="this.style.display='none'; document.getElementById('logoSvgPdf').style.display='block';">
+                    <svg id="logoSvgPdf" style="display:none;" width="120" height="48" viewBox="0 0 360 145" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M175 34 C238 31, 296 17, 342 2 L333 16 C288 33, 230 45, 166 46 Z" fill="#78BE20"/>
+                        <path d="M12 52 C110 56, 212 48, 286 26 L277 40 C204 62, 102 68, 4 64 Z" fill="#E31C24"/>
+                        <path d="M216 62 C256 55, 294 43, 322 27 L315 40 C286 56, 249 67, 208 73 Z" fill="#F39200"/>
+                        <text x="48" y="114" font-family="Arial Black, Inter, sans-serif" font-weight="900" font-style="italic" font-size="56" fill="#0091D5">CPFL</text>
+                        <text x="92" y="138" font-family="Inter, Arial, sans-serif" font-weight="800" font-style="italic" font-size="24" fill="#0091D5" letter-spacing="3.5">ENERGIA</text>
+                    </svg>
+                    <div class="border-l border-slate-300 pl-4">
+                        <span id="relTipoPesquisa" class="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded bg-sky-100 cpfl-navy-text">SGI</span>
+                        <h1 id="relTituloBase" class="text-lg font-extrabold cpfl-navy-text mt-1">Relatório de Inspeção</h1>
+                        <p id="relEmpresaNome" class="text-xs text-slate-600 font-medium"></p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[11px] uppercase font-bold text-slate-500">Aderência Ponderada</div>
+                    <div id="relNotaFinal" class="text-3xl font-black cpfl-blue-text">0%</div>
+                    <div id="relDataEmissao" class="text-xs text-slate-500"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs">
+                <div><span class="font-bold text-slate-600">Responsável CPFL:</span> <span id="relColaborador"></span></div>
+                <div><span class="font-bold text-slate-600">Cidade / Região:</span> <span id="relCidadeRegiao"></span></div>
+                <div><span class="font-bold text-slate-600">Modalidade:</span> <span id="relModalidadeTexto"></span></div>
+            </div>
+
+            <!-- Evolução Histórica da Localidade + Pontos Críticos -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 page-break">
+                <div class="border border-slate-200 rounded-lg p-4">
+                    <h3 class="text-xs font-bold uppercase cpfl-navy-text mb-2">Evolução Histórica desta Localidade</h3>
+                    <div class="h-40">
+                        <canvas id="graficoHistoricoPDF"></canvas>
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    <div class="border border-red-200 bg-red-50/40 rounded-lg p-3">
+                        <h3 class="text-xs font-bold uppercase text-red-700 mb-1">Menor Aderência (Atenção)</h3>
+                        <ul id="relMenorAderencia" class="text-xs list-disc pl-4 space-y-1 text-slate-700"></ul>
+                    </div>
+                    <div class="border border-emerald-200 bg-emerald-50/40 rounded-lg p-3">
+                        <h3 class="text-xs font-bold uppercase text-emerald-700 mb-1">Maior Aderência (Conformes)</h3>
+                        <ul id="relMaiorAderencia" class="text-xs list-disc pl-4 space-y-1 text-slate-700"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-lg p-4 bg-slate-50 page-break">
+                <h3 class="text-xs font-bold uppercase text-slate-600 mb-1">Parecer Técnico e Observações Gerais</h3>
+                <p id="relParecerTexto" class="text-xs text-slate-800 whitespace-pre-line"></p>
+            </div>
+
+            <div class="space-y-4">
+                <h3 class="text-xs font-bold uppercase cpfl-navy-text border-b pb-2">Detalhamento dos Critérios e Evidências Fotográficas</h3>
+                <div id="relItensDetalhados" class="space-y-4"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODAIS DE CADASTRO E AÇÃO                                             -->
+    <!-- ===================================================================== -->
+
+    <!-- Modal 1: Iniciar Nova Avaliação (SGI, Visita ou CSC Itinerante) -->
+    <div id="modalNovaAvaliacao" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg shadow-xl border-t-4 border-t-[#0091D5]">
+            <h3 class="text-lg font-bold cpfl-navy-text mb-1">Iniciar Nova Avaliação / Relatório</h3>
+            <p class="text-xs text-slate-500 mb-4">Selecione obrigatoriamente o tipo de pesquisa antes de preencher o checklist.</p>
+
+            <form id="formIniciarAvaliacao" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-700 mb-1.5">Tipo de Pesquisa *</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tipoPesquisa" value="SGI" class="peer sr-only" required>
+                            <div class="text-center py-2.5 px-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-600 peer-checked:bg-[#003366] peer-checked:text-white peer-checked:border-[#003366]">
+                                SGI
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tipoPesquisa" value="Visita" class="peer sr-only" required>
+                            <div class="text-center py-2.5 px-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-600 peer-checked:bg-[#0091D5] peer-checked:text-white peer-checked:border-[#0091D5]">
+                                Visita
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tipoPesquisa" value="CSC Itinerante" class="peer sr-only" required>
+                            <div class="text-center py-2.5 px-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-600 peer-checked:bg-[#78BE20] peer-checked:text-white peer-checked:border-[#78BE20]">
+                                CSC Itinerante
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Empresa Contratada / Localidade *</label>
+                    <select id="selAvaliacaoLocalidade" required class="w-full border border-slate-300 rounded-lg p-2.5 text-xs bg-slate-50"></select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Colaborador Avaliador *</label>
+                        <select id="selAvaliacaoColaborador" required class="w-full border border-slate-300 rounded-lg p-2.5 text-xs bg-slate-50"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Data da Inspeção *</label>
+                        <input type="date" id="inputAvaliacaoData" required class="w-full border border-slate-300 rounded-lg p-2.5 text-xs bg-slate-50">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t">
+                    <button type="button" onclick="fecharModal('modalNovaAvaliacao')" class="px-4 py-2 text-xs font-semibold text-slate-600">Cancelar</button>
+                    <button type="submit" class="cpfl-navy text-white px-5 py-2 rounded-lg text-xs font-bold">
+                        Abrir Formulário de Perguntas →
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 2: Agendar no Cronograma -->
+    <div id="modalAgendar" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg shadow-xl">
+            <h3 class="text-lg font-bold cpfl-navy-text mb-3">Agendar Visita no Cronograma</h3>
+            <form id="formAgendarCronograma" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold mb-1">Tipo de Pesquisa</label>
+                    <select name="tipo_pesquisa" required class="w-full border rounded-lg p-2 text-xs">
+                        <option value="SGI">SGI</option>
+                        <option value="Visita">Visita</option>
+                        <option value="CSC Itinerante">CSC Itinerante</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">Empresa / Base</label>
+                    <select name="localidade_id" id="selAgendarLocalidade" required class="w-full border rounded-lg p-2 text-xs"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold mb-1">Colaborador</label>
+                        <select name="colaborador_id" id="selAgendarColaborador" required class="w-full border rounded-lg p-2 text-xs"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1">Data Planejada</label>
+                        <input type="date" name="data_visita" required class="w-full border rounded-lg p-2 text-xs">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="fecharModal('modalAgendar')" class="px-4 py-2 text-xs text-slate-600">Cancelar</button>
+                    <button type="submit" class="cpfl-blue text-white px-4 py-2 rounded-lg text-xs font-bold">Salvar no Cronograma</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 3: Cadastro de Empresas / Bases (Todos os Municípios SP e RS via IBGE) -->
+    <div id="modalEmpresa" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl p-6 w-full max-w-lg shadow-xl border-t-4 border-t-[#0091D5]">
+            <h3 class="text-lg font-bold cpfl-navy-text mb-1">Cadastrar Empresa Contratada & Base</h3>
+            <p class="text-xs text-slate-500 mb-4">Selecione o estado (SP ou RS) para carregar todos os municípios oficiais.</p>
+            <form id="formCadastroEmpresa" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold mb-1">Empresa Contratada *</label>
+                    <input type="text" name="empresa_contratada" required class="w-full border border-slate-300 rounded-lg p-2 text-xs" placeholder="Ex: EletroLine Engenharia Ltda">
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold mb-1">Estado (UF) *</label>
+                        <select name="uf" id="selCadastroUF" onchange="carregarMunicipiosIBGE(this.value)" required class="w-full border border-slate-300 rounded-lg p-2 text-xs font-bold cpfl-navy-text bg-sky-50/50">
+                            <option value="SP">SP (São Paulo)</option>
+                            <option value="RS">RS (Rio Grande do Sul)</option>
+                        </select>
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold mb-1">Município *</label>
+                        <select name="cidade" id="selCadastroCidade" required class="w-full border border-slate-300 rounded-lg p-2 text-xs bg-slate-50">
+                            <option value="">Carregando municípios...</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">Região / Base Operacional *</label>
+                    <input type="text" name="regiao" required class="w-full border border-slate-300 rounded-lg p-2 text-xs" placeholder="Ex: Região Norte - Base Barão">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t">
+                    <button type="button" onclick="fecharModal('modalEmpresa')" class="px-4 py-2 text-xs text-slate-600">Cancelar</button>
+                    <button type="submit" id="btnSalvarEmpresa" class="cpfl-navy text-white px-4 py-2 rounded-lg text-xs font-bold">Salvar e Localizar no Mapa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 4: Cadastro de Colaboradores -->
+    <div id="modalColaborador" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md shadow-xl">
+            <h3 class="text-lg font-bold cpfl-navy-text mb-3">Cadastrar Colaborador Avaliador</h3>
+            <form id="formCadastroColaborador" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold mb-1">Nome Completo</label>
+                    <input type="text" name="nome" required class="w-full border rounded-lg p-2 text-xs">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold mb-1">Cargo / Área</label>
+                        <input type="text" name="cargo" class="w-full border rounded-lg p-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1">Matrícula</label>
+                        <input type="text" name="matricula" class="w-full border rounded-lg p-2 text-xs">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="fecharModal('modalColaborador')" class="px-4 py-2 text-xs text-slate-600">Fechar</button>
+                    <button type="submit" class="cpfl-blue text-white px-4 py-2 rounded-lg text-xs font-bold">Salvar Colaborador</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 5: Gerenciar Perguntas, Editar Pesos e Excluir -->
+    <div id="modalPergunta" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl p-6 w-full max-w-3xl shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-lg font-bold cpfl-navy-text mb-1">Gerenciar Perguntas do Checklist & Pesos</h3>
+            <p class="text-xs text-slate-500 mb-3">Adicione critérios, ajuste os pesos de ponderação ou exclua perguntas obsoletas.</p>
+
+            <form id="formCadastroPergunta" class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border mb-4">
+                <div>
+                    <label class="block text-xs font-bold mb-1">Categoria</label>
+                    <input type="text" name="categoria" required class="w-full border rounded p-2 text-xs" placeholder="Ex: Segurança / SGI">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold mb-1">Critério / Pergunta</label>
+                    <input type="text" name="texto" required class="w-full border rounded p-2 text-xs" placeholder="Descreva o item de verificação...">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">Peso (0.5 a 10)</label>
+                    <input type="number" step="0.5" min="0.5" max="10" value="2" name="peso" required class="w-full border rounded p-2 text-xs">
+                </div>
+                <div class="md:col-span-4 flex justify-end">
+                    <button type="submit" class="cpfl-green text-white px-4 py-1.5 rounded-lg text-xs font-bold">+ Adicionar Pergunta</button>
+                </div>
+            </form>
+
+            <div class="text-[11px] font-bold uppercase text-slate-500 mb-2">Perguntas Ativas (Edite o peso ou clique em Excluir)</div>
+            <div id="listaPerguntasModal" class="divide-y border rounded-lg max-h-64 overflow-y-auto text-xs"></div>
+
+            <div class="flex justify-end mt-4">
+                <button type="button" onclick="fecharModal('modalPergunta')" class="cpfl-navy text-white px-5 py-2 rounded-lg text-xs font-semibold">Concluir</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let dadosSistema = {
+            localidades: [],
+            resumo_localidades: [],
+            colaboradores: [],
+            perguntas: [],
+            avaliacoes: [],
+            cidades_cadastradas: []
+        };
+        let granularidadeAtual = 'mensal';
+        let chartCronograma = null;
+        let chartHistoricoPDF = null;
+        let mapa = null;
+        let camadaMarcadores = null;
+        const cacheMunicipiosIBGE = {};
+
+        // --- MAPA GEOGRÁFICO ESRI WORLD STREET MAP ---
+        function iniciarMapa() {
+            mapa = L.map('mapaOperacional').setView([-23.20, -47.20], 6);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 18,
+                attribution: 'Tiles © Esri — Source: Esri, HERE, Garmin, OpenStreetMap contributors'
+            }).addTo(mapa);
+            camadaMarcadores = L.layerGroup().addTo(mapa);
+        }
+
+        function atualizarMapa(resumoLocs, cidadeSelecionada) {
+            camadaMarcadores.clearLayers();
+            const bounds = [];
+
+            resumoLocs.forEach(loc => {
+                const cor = loc.aderencia >= 85 ? '#78BE20' : (loc.aderencia >= 80 || loc.realizadas === 0 ? '#0091D5' : '#E31C24');
+                const marker = L.circleMarker([loc.latitude, loc.longitude], {
+                    radius: 10,
+                    fillColor: cor,
+                    color: '#003366',
+                    weight: 2.5,
+                    opacity: 1,
+                    fillOpacity: 0.92
+                });
+
+                marker.bindPopup(`
+                    <div style="font-family: Inter, sans-serif; min-width: 190px;">
+                        <strong style="color:#003366; font-size:12px;">${loc.cidade}/${loc.uf} — ${loc.regiao}</strong><br>
+                        <span style="font-size:11px; color:#475569;">${loc.empresa_contratada}</span><br>
+                        <hr style="margin:5px 0;">
+                        <span style="font-size:11px;">Visitas: <strong>${loc.realizadas}/${loc.planejadas}</strong> • Aderência: <strong style="color:${cor};">${loc.aderencia}%</strong></span>
+                    </div>
+                `);
+
+                marker.on('click', () => {
+                    document.getElementById('filtroCidade').value = loc.cidade;
+                    carregarDados();
+                });
+
+                marker.addTo(camadaMarcadores);
+                bounds.push([loc.latitude, loc.longitude]);
+            });
+
+            if (bounds.length > 0) {
+                mapa.fitBounds(bounds, { padding: [35, 35], maxZoom: cidadeSelecionada === 'TODAS' ? 7 : 12 });
+            }
+        }
+
+        // --- CARREGAMENTO DOS 645 MUNICÍPIOS DE SP E 497 DO RS VIA API IBGE ---
+        async function carregarMunicipiosIBGE(uf) {
+            const selCidade = document.getElementById('selCadastroCidade');
+            selCidade.innerHTML = '<option value="">Carregando municípios do IBGE...</option>';
+
+            if (!cacheMunicipiosIBGE[uf]) {
+                try {
+                    const resp = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios?orderBy=nome`);
+                    const lista = await resp.json();
+                    cacheMunicipiosIBGE[uf] = lista.map(m => m.nome);
+                } catch (err) {
+                    cacheMunicipiosIBGE[uf] = uf === 'SP'
+                        ? ['Campinas', 'Indaiatuba', 'Santos', 'Ribeirão Preto', 'Bauru', 'São José do Rio Preto']
+                        : ['Porto Alegre', 'Caxias do Sul', 'Canoas', 'Passo Fundo', 'Pelotas'];
+                }
+            }
+
+            selCidade.innerHTML = cacheMunicipiosIBGE[uf]
+                .map(nome => `<option value="${nome}">${nome}</option>`)
+                .join('');
+        }
+
+        // --- CARREGAMENTO DE DADOS DO BACKEND PYTHON ---
+        async function carregarDados() {
+            const uf = document.getElementById('filtroUF').value || 'TODOS';
+            const cidade = document.getElementById('filtroCidade').value || 'TODAS';
+            const tipoPesquisa = document.getElementById('filtroTipoPesquisa').value || 'TODOS';
+            const dtInicio = document.getElementById('filtroDataInicio').value;
+            const dtFim = document.getElementById('filtroDataFim').value;
+
+            const url = `/api/dados-gerais?uf=${encodeURIComponent(uf)}&cidade=${encodeURIComponent(cidade)}&tipo_pesquisa=${encodeURIComponent(tipoPesquisa)}&data_inicio=${dtInicio}&data_fim=${dtFim}`;
+            const res = await fetch(url);
+            dadosSistema = await res.json();
+
+            preencherSelects();
+            atualizarKPIs();
+            renderizarListaRegioes(cidade);
+            renderizarTabelaAvaliacoes();
+            renderizarPerguntasModal();
+            atualizarMapa(dadosSistema.resumo_localidades, cidade);
+            renderizarGraficoCronograma();
+        }
+
+        function preencherSelects() {
+            const selFiltroCid = document.getElementById('filtroCidade');
+            const valorAtualCid = selFiltroCid.value;
+            selFiltroCid.innerHTML = '<option value="TODAS">Todas as Cidades</option>' +
+                dadosSistema.cidades_cadastradas.map(c => `<option value="${c}">${c}</option>`).join('');
+            selFiltroCid.value = dadosSistema.cidades_cadastradas.includes(valorAtualCid) ? valorAtualCid : 'TODAS';
+
+            const optsLoc = dadosSistema.localidades.map(l =>
+                `<option value="${l.id}">${l.empresa_contratada} — ${l.regiao} (${l.cidade}/${l.uf})</option>`
+            ).join('') || '<option value="">Cadastre uma empresa/base primeiro</option>';
+
+            document.getElementById('selAvaliacaoLocalidade').innerHTML = optsLoc;
+            document.getElementById('selAgendarLocalidade').innerHTML = optsLoc;
+
+            const optsCol = dadosSistema.colaboradores.map(c =>
+                `<option value="${c.id}">${c.nome} ${c.cargo ? '(' + c.cargo + ')' : ''}</option>`
+            ).join('') || '<option value="">Cadastre um colaborador primeiro</option>';
+
+            document.getElementById('selAvaliacaoColaborador').innerHTML = optsCol;
+            document.getElementById('selAgendarColaborador').innerHTML = optsCol;
+        }
+
+        function atualizarKPIs() {
+            const avals = dadosSistema.avaliacoes;
+            const concluidas = avals.filter(a => a.status === 'Concluída');
+            const totalPlan = avals.length;
+            const totalReal = concluidas.length;
+            const percExec = totalPlan > 0 ? ((totalReal / totalPlan) * 100).toFixed(1) : 0;
+            const mediaAder = totalReal > 0
+                ? (concluidas.reduce((acc, a) => acc + a.pontuacao_final, 0) / totalReal).toFixed(1)
+                : 0;
+
+            document.getElementById('kpiRealizadas').innerText = totalReal;
+            document.getElementById('kpiPlanejadas').innerText = `/ ${totalPlan} planejadas`;
+            document.getElementById('kpiBadgeExecucao').innerText = `${percExec}%`;
+            document.getElementById('kpiBarraExecucao').style.width = `${percExec}%`;
+            document.getElementById('kpiAderencia').innerText = `${mediaAder}%`;
+
+            document.getElementById('kpiQtdSgi').innerText = concluidas.filter(a => a.tipo_pesquisa === 'SGI').length;
+            document.getElementById('kpiQtdVisita').innerText = concluidas.filter(a => a.tipo_pesquisa === 'Visita').length;
+            document.getElementById('kpiQtdCsc').innerText = concluidas.filter(a => a.tipo_pesquisa === 'CSC Itinerante').length;
+
+            const criticas = dadosSistema.resumo_localidades.filter(l => l.realizadas > 0 && l.aderencia < 80);
+            document.getElementById('kpiCriticas').innerText = criticas.length;
+            document.getElementById('kpiCriticasDesc').innerText = criticas.length > 0
+                ? criticas.map(c => `${c.cidade} (${c.regiao})`).join(', ')
+                : 'Nenhuma base abaixo de 80%';
+        }
+
+        function renderizarListaRegioes(cidade) {
+            const locs = dadosSistema.resumo_localidades;
+            document.getElementById('badgeCidadeMapa').innerText = cidade === 'TODAS' ? 'Todas as Cidades' : cidade;
+            document.getElementById('contadorRegioes').innerText = `${locs.length} localidade(s)`;
+
+            document.getElementById('listaRegioesMapa').innerHTML = locs.map(loc => {
+                const badgeCor = loc.realizadas === 0 ? 'bg-slate-100 text-slate-600'
+                    : (loc.aderencia >= 85 ? 'bg-emerald-100 text-emerald-800'
+                    : (loc.aderencia >= 80 ? 'bg-sky-100 text-sky-800' : 'bg-red-100 text-red-800'));
+                return `
+                    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 flex justify-between items-center">
+                        <div>
+                            <div class="text-xs font-bold cpfl-navy-text">${loc.cidade}/${loc.uf} — ${loc.regiao}</div>
+                            <div class="text-[11px] text-slate-500">${loc.empresa_contratada} • ${loc.realizadas}/${loc.planejadas} visitas</div>
+                        </div>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded ${badgeCor}">${loc.realizadas > 0 ? loc.aderencia + '%' : 'Sem insp.'}</span>
+                    </div>
+                `;
+            }).join('') || '<p class="text-xs text-slate-400">Cadastre empresas/bases para visualizar no mapa.</p>';
+        }
+
+        function renderizarTabelaAvaliacoes() {
+            document.getElementById('tabelaAvaliacoes').innerHTML = dadosSistema.avaliacoes.map(a => {
+                const badgeStatus = a.status === 'Concluída'
+                    ? '<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Concluída</span>'
+                    : '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">Planejada</span>';
+
+                const acao = a.status === 'Concluída'
+                    ? `<button onclick="abrirRelatorio(${a.id})" class="cpfl-navy text-white px-2.5 py-1 rounded text-[11px] font-semibold">Relatório PDF</button>`
+                    : `<button onclick="iniciarAvaliacaoAgendada(${a.id})" class="cpfl-green text-white px-2.5 py-1 rounded text-[11px] font-bold">Realizar Inspeção</button>`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3">${a.data_visita}</td>
+                        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-50 cpfl-navy-text border border-sky-200">${a.tipo_pesquisa}</span></td>
+                        <td class="py-2.5 px-3 font-semibold text-slate-800">${a.empresa_contratada}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${a.cidade}/${a.uf} — ${a.regiao}</td>
+                        <td class="py-2.5 px-3">${a.colaborador_nome}</td>
+                        <td class="py-2.5 px-3">${badgeStatus}</td>
+                        <td class="py-2.5 px-3 font-bold">${a.status === 'Concluída' ? a.pontuacao_final + '%' : '-'}</td>
+                        <td class="py-2.5 px-3 text-right">${acao}</td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="8" class="py-6 text-center text-slate-400">Nenhuma visita registrada no período selecionado.</td></tr>';
+        }
+
+        // --- GRÁFICO DINÂMICO (SEMANA / MÊS / ANO) ---
+        function mudarGranularidade(tipo) {
+            granularidadeAtual = tipo;
+            ['semanal', 'mensal', 'anual'].forEach(t => {
+                document.getElementById(`btn-${t}`).className = t === tipo
+                    ? 'py-1 rounded cpfl-navy text-white shadow-sm'
+                    : 'py-1 rounded text-slate-600';
+            });
+            renderizarGraficoCronograma();
+        }
+
+        function getNumeroSemana(dataStr) {
+            const d = new Date(dataStr + 'T12:00:00');
+            const inicioAno = new Date(d.getFullYear(), 0, 1);
+            const dias = Math.floor((d - inicioAno) / (24 * 60 * 60 * 1000));
+            return `Sem ${Math.ceil((dias + inicioAno.getDay() + 1) / 7)}`;
+        }
+
+        function renderizarGraficoCronograma() {
+            const grupos = {};
+            const ordenados = [...dadosSistema.avaliacoes].sort((a, b) => a.data_visita.localeCompare(b.data_visita));
+
+            ordenados.forEach(a => {
+                let chave = a.data_visita.slice(0, 7);
+                if (granularidadeAtual === 'anual') chave = a.data_visita.slice(0, 4);
+                if (granularidadeAtual === 'semanal') chave = getNumeroSemana(a.data_visita);
+
+                if (!grupos[chave]) grupos[chave] = { plan: 0, real: 0, somaNotas: 0 };
+                grupos[chave].plan += 1;
+                if (a.status === 'Concluída') {
+                    grupos[chave].real += 1;
+                    grupos[chave].somaNotas += a.pontuacao_final;
+                }
+            });
+
+            const labels = Object.keys(grupos);
+            const planData = labels.map(k => grupos[k].plan);
+            const realData = labels.map(k => grupos[k].real);
+            const aderData = labels.map(k => grupos[k].real > 0 ? +(grupos[k].somaNotas / grupos[k].real).toFixed(1) : null);
+
+            const ctx = document.getElementById('graficoCronograma').getContext('2d');
+            if (chartCronograma) chartCronograma.destroy();
+
+            chartCronograma = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Planejado', data: planData, backgroundColor: '#CBD5E1', borderRadius: 4, order: 2 },
+                        { label: 'Realizado', data: realData, backgroundColor: '#0091D5', borderRadius: 4, order: 3 },
+                        { label: 'Aderência (%)', data: aderData, type: 'line', borderColor: '#78BE20', backgroundColor: '#78BE20', borderWidth: 2.5, yAxisID: 'y1', order: 1 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } },
+                        y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false } }
+                    }
+                }
+            });
+        }
+
+        // --- GERENCIAMENTO DE PERGUNTAS (INCLUINDO EDIÇÃO DE PESO E EXCLUSÃO) ---
+        function renderizarPerguntasModal() {
+            document.getElementById('listaPerguntasModal').innerHTML = dadosSistema.perguntas.map(p => `
+                <div class="p-3 flex flex-wrap justify-between items-center gap-3 hover:bg-slate-50">
+                    <div class="flex-1 min-w-[240px]">
+                        <span class="font-bold bg-sky-50 cpfl-navy-text border border-sky-200 px-2 py-0.5 rounded text-[10px]">${p.categoria}</span>
+                        <p class="mt-1 text-slate-800 font-medium">${p.texto}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-[11px] font-bold text-slate-500">Peso:</label>
+                        <input type="number" step="0.5" min="0.5" max="10" value="${p.peso}"
+                               onchange="alterarPesoPergunta(${p.id}, this.value)"
+                               class="w-16 border border-slate-300 rounded px-2 py-1 text-xs font-bold text-center cpfl-blue-text">
+                        <button type="button" onclick="excluirPergunta(${p.id})"
+                                class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded text-[11px] font-bold transition">
+                            Excluir
+                        </button>
+                    </div>
+                </div>
+            `).join('') || '<p class="p-4 text-center text-slate-400">Nenhuma pergunta ativa no checklist.</p>';
+        }
+
+        async function alterarPesoPergunta(id, novoPeso) {
+            const fd = new FormData();
+            fd.append('peso', novoPeso);
+            await fetch(`/api/perguntas/${id}/peso`, { method: 'PUT', body: fd });
+            carregarDados();
+        }
+
+        async function excluirPergunta(id) {
+            if (!confirm('Deseja realmente excluir esta pergunta do checklist?')) return;
+            await fetch(`/api/perguntas/${id}`, { method: 'DELETE' });
+            carregarDados();
+        }
+
+        // --- SUBMISSÃO DOS CADASTROS ---
+        document.getElementById('formCadastroEmpresa').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnSalvarEmpresa');
+            btn.disabled = true;
+            btn.innerText = 'Localizando no mapa...';
+
+            await fetch('/api/localidades', { method: 'POST', body: new FormData(e.target) });
+            e.target.reset();
+            btn.disabled = false;
+            btn.innerText = 'Salvar e Localizar no Mapa';
+            fecharModal('modalEmpresa');
+            carregarDados();
+        };
+
+        document.getElementById('formCadastroColaborador').onsubmit = async (e) => {
+            e.preventDefault();
+            await fetch('/api/colaboradores', { method: 'POST', body: new FormData(e.target) });
+            e.target.reset();
+            fecharModal('modalColaborador');
+            carregarDados();
+        };
+
+        document.getElementById('formCadastroPergunta').onsubmit = async (e) => {
+            e.preventDefault();
+            await fetch('/api/perguntas', { method: 'POST', body: new FormData(e.target) });
+            e.target.reset();
+            carregarDados();
+        };
+
+        document.getElementById('formAgendarCronograma').onsubmit = async (e) => {
+            e.preventDefault();
+            await fetch('/api/avaliacoes/agendar', { method: 'POST', body: new FormData(e.target) });
+            e.target.reset();
+            fecharModal('modalAgendar');
+            carregarDados();
+        };
+
+        // --- FLUXO DE AVALIAÇÃO EM CAMPO ---
+        function abrirModalNovaAvaliacao() {
+            if (dadosSistema.localidades.length === 0 || dadosSistema.colaboradores.length === 0) {
+                alert('Cadastre ao menos uma Empresa/Base e um Colaborador antes de iniciar uma avaliação.');
+                return;
+            }
+            document.getElementById('inputAvaliacaoData').valueAsDate = new Date();
+            abrirModal('modalNovaAvaliacao');
+        }
+
+        document.getElementById('formIniciarAvaliacao').onsubmit = (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const tipoPesquisa = fd.get('tipoPesquisa');
+            const locId = document.getElementById('selAvaliacaoLocalidade').value;
+            const colId = document.getElementById('selAvaliacaoColaborador').value;
+            const dataInsp = document.getElementById('inputAvaliacaoData').value;
+
+            const loc = dadosSistema.localidades.find(l => l.id == locId);
+            const col = dadosSistema.colaboradores.find(c => c.id == colId);
+
+            montarFormularioAvaliacao('NOVA', tipoPesquisa, loc, col, dataInsp);
+            fecharModal('modalNovaAvaliacao');
+        };
+
+        function iniciarAvaliacaoAgendada(avaliacaoId) {
+            const av = dadosSistema.avaliacoes.find(a => a.id === avaliacaoId);
+            const loc = dadosSistema.localidades.find(l => l.id === av.localidade_id);
+            const col = dadosSistema.colaboradores.find(c => c.id === av.colaborador_id);
+            montarFormularioAvaliacao(av.id, av.tipo_pesquisa, loc, col, av.data_visita);
+        }
+
+        function montarFormularioAvaliacao(avId, tipoPesquisa, loc, col, dataInsp) {
+            document.getElementById('hiddenAvaliacaoId').value = avId;
+            document.getElementById('hiddenTipoPesquisa').value = tipoPesquisa;
+            document.getElementById('hiddenLocalidadeId').value = loc.id;
+            document.getElementById('hiddenColaboradorId').value = col.id;
+            document.getElementById('hiddenDataVisita').value = dataInsp;
+
+            document.getElementById('badgeTipoAvaliacao').innerText = tipoPesquisa;
+            document.getElementById('infoCabecalhoAvaliacao').innerText = `Data: ${dataInsp} • Avaliador: ${col.nome}`;
+            document.getElementById('tituloAvaliacao').innerText = `${loc.empresa_contratada} — ${loc.cidade}/${loc.uf} (${loc.regiao})`;
+
+            document.getElementById('containerPerguntasAvaliacao').innerHTML = dadosSistema.perguntas.map((p, idx) => `
+                <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/60 space-y-3">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase bg-sky-100 cpfl-navy-text px-2 py-0.5 rounded">${p.categoria}</span>
+                        <span class="text-[11px] font-bold cpfl-blue-text ml-2">Peso: ${p.peso}</span>
+                        <h4 class="font-bold text-sm text-slate-900 mt-1">${idx + 1}. ${p.texto}</h4>
+                    </div>
+
+                    <div class="flex flex-wrap gap-3">
+                        <label class="flex items-center gap-2 bg-white border border-slate-300 px-3 py-2 rounded-lg cursor-pointer hover:border-[#78BE20]">
+                            <input type="radio" name="status_${p.id}" value="Atende" required>
+                            <span class="text-xs font-bold text-emerald-700">Atende (100%)</span>
+                        </label>
+                        <label class="flex items-center gap-2 bg-white border border-slate-300 px-3 py-2 rounded-lg cursor-pointer hover:border-amber-500">
+                            <input type="radio" name="status_${p.id}" value="Atende Parcial" required>
+                            <span class="text-xs font-bold text-amber-700">Atende Parcial (50%)</span>
+                        </label>
+                        <label class="flex items-center gap-2 bg-white border border-slate-300 px-3 py-2 rounded-lg cursor-pointer hover:border-[#E31C24]">
+                            <input type="radio" name="status_${p.id}" value="Não Atende" required>
+                            <span class="text-xs font-bold text-red-700">Não Atende (0%)</span>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Observação Técnica</label>
+                            <input type="text" name="comentario_${p.id}" class="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white" placeholder="Detalhes da constatação...">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Foto 1 (Evidência)</label>
+                            <input type="file" name="foto1_${p.id}" accept="image/*" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-1.5">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Foto 2 (Evidência)</label>
+                            <input type="file" name="foto2_${p.id}" accept="image/*" class="w-full text-xs bg-white border border-slate-300 rounded-lg p-1.5">
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('nav-avaliacao').classList.remove('hidden');
+            mudarTela('avaliacao');
+        }
+
+        document.getElementById('formAvaliacaoCampo').onsubmit = async (e) => {
+            e.preventDefault();
+            const res = await fetch('/api/avaliacoes/registrar', {
+                method: 'POST',
+                body: new FormData(e.target)
+            });
+            const data = await res.json();
+            if (data.status === 'ok') {
+                await carregarDados();
+                abrirRelatorio(data.avaliacao_id);
+            }
+        };
+
+        // --- RELATÓRIO EXECUTIVO PDF ---
+        async function abrirRelatorio(avaliacaoId) {
+            const res = await fetch(`/api/avaliacoes/${avaliacaoId}/relatorio`);
+            const data = await res.json();
+            const av = data.avaliacao;
+
+            document.getElementById('relTipoPesquisa').innerText = av.tipo_pesquisa;
+            document.getElementById('relTituloBase').innerText = `${av.cidade}/${av.uf} — ${av.regiao}`;
+            document.getElementById('relEmpresaNome').innerText = `Contratada: ${av.empresa_contratada}`;
+            document.getElementById('relNotaFinal').innerText = `${av.pontuacao_final}%`;
+            document.getElementById('relDataEmissao').innerText = `Data: ${av.data_visita}`;
+            document.getElementById('relColaborador').innerText = `${av.colaborador_nome} (${av.colaborador_matricula || 'CPFL'})`;
+            document.getElementById('relCidadeRegiao').innerText = `${av.cidade}/${av.uf} / ${av.regiao}`;
+            document.getElementById('relModalidadeTexto').innerText = av.tipo_pesquisa;
+            document.getElementById('relParecerTexto').innerText = av.observacoes_gerais || 'Nenhuma observação adicional registrada.';
+
+            const criticos = data.itens.filter(i => i.percentual < 100);
+            const conformes = data.itens.filter(i => i.percentual === 100);
+
+            document.getElementById('relMenorAderencia').innerHTML = criticos.length
+                ? criticos.map(c => `<li><strong>[${c.status_resposta}]</strong> ${c.texto} (Peso ${c.peso_aplicado})</li>`).join('')
+                : '<li>Nenhum desvio identificado nesta visita.</li>';
+
+            document.getElementById('relMaiorAderencia').innerHTML = conformes.length
+                ? conformes.map(c => `<li>${c.texto} (Peso ${c.peso_aplicado})</li>`).join('')
+                : '<li>Nenhum item 100% conforme.</li>';
+
+            const ctxPdf = document.getElementById('graficoHistoricoPDF').getContext('2d');
+            if (chartHistoricoPDF) chartHistoricoPDF.destroy();
+            chartHistoricoPDF = new Chart(ctxPdf, {
+                type: 'line',
+                data: {
+                    labels: data.historico.map(h => `${h.data_visita} (${h.tipo_pesquisa})`),
+                    datasets: [{
+                        label: 'Aderência (%)',
+                        data: data.historico.map(h => h.pontuacao_final),
+                        borderColor: '#0091D5',
+                        backgroundColor: 'rgba(0, 145, 213, 0.1)',
+                        fill: true,
+                        tension: 0.25
+                    }]
+                },
+                options: { animation: false, responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+            });
+
+            document.getElementById('relItensDetalhados').innerHTML = data.itens.map((r, i) => {
+                const badge = r.status_resposta === 'Atende' ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                    : (r.status_resposta === 'Atende Parcial' ? 'bg-amber-50 text-amber-700 border-amber-300' : 'bg-red-50 text-red-700 border-red-300');
+
+                const fotosHtml = (r.foto1 || r.foto2) ? `
+                    <div class="grid grid-cols-2 gap-4 mt-3">
+                        ${r.foto1 ? `<img src="${r.foto1}" class="w-full h-44 object-cover rounded-lg border">` : ''}
+                        ${r.foto2 ? `<img src="${r.foto2}" class="w-full h-44 object-cover rounded-lg border">` : ''}
+                    </div>
+                ` : '';
+
+                return `
+                    <div class="border border-slate-200 rounded-lg p-4 page-break">
+                        <div class="flex justify-between items-start gap-4">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase text-slate-500">${r.categoria} • Peso: ${r.peso_aplicado}</span>
+                                <p class="font-bold text-xs text-slate-900 mt-0.5">${i + 1}. ${r.texto}</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded border text-[11px] font-bold whitespace-nowrap ${badge}">
+                                ${r.status_resposta} (${r.nota_obtida}/${r.peso_aplicado} pts)
+                            </span>
+                        </div>
+                        ${r.comentario ? `<p class="text-xs text-slate-600 mt-2 bg-slate-50 p-2 rounded"><strong>Observação:</strong> ${r.comentario}</p>` : ''}
+                        ${fotosHtml}
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('nav-relatorio').classList.remove('hidden');
+            mudarTela('relatorio');
+        }
+
+        // --- NAVEGAÇÃO E MODAIS ---
+        function mudarTela(tela) {
+            ['dashboard', 'avaliacao', 'relatorio'].forEach(t => {
+                document.getElementById(`sec-${t}`).classList.add('hidden');
+                const nav = document.getElementById(`nav-${t}`);
+                nav.classList.remove('border-[#0091D5]', 'cpfl-navy-text');
+                nav.classList.add('border-transparent', 'text-slate-500');
+            });
+            document.getElementById(`sec-${tela}`).classList.remove('hidden');
+            const active = document.getElementById(`nav-${tela}`);
+            active.classList.add('border-[#0091D5]', 'cpfl-navy-text');
+            active.classList.remove('border-transparent', 'text-slate-500');
+
+            if (tela === 'dashboard' && mapa) {
+                setTimeout(() => mapa.invalidateSize(), 150);
+            }
+        }
+
+        function abrirModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            document.getElementById(id).classList.add('flex');
+        }
+
+        function fecharModal(id) {
+            document.getElementById(id).classList.add('hidden');
+            document.getElementById(id).classList.remove('flex');
+        }
+
+        iniciarMapa();
+        carregarMunicipiosIBGE('SP');
+        carregarDados();
+    </script>
+</body>
+</html>
