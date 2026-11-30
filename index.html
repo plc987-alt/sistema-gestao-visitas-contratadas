@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPFL Energia | Gestão de Visitas e Performance de Contratadas (Demo)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F4F7FA; color: #1E293B; }
+        .cpfl-navy { background-color: #003366; }
+        .cpfl-navy-text { color: #003366; }
+        .cpfl-blue { background-color: #0091D5; }
+        .cpfl-blue-text { color: #0091D5; }
+        .cpfl-green { background-color: #78BE20; }
+        .cpfl-green-text { color: #78BE20; }
+        .cpfl-gradient { background: linear-gradient(90deg, #E31C24 0%, #F39200 32%, #78BE20 66%, #0091D5 100%); }
+        #mapaOperacional { height: 340px; width: 100%; border-radius: 0.5rem; z-index: 1; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <div class="cpfl-gradient h-1.5 w-full"></div>
+    <header class="bg-white border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-4">
+                <svg width="140" height="54" viewBox="0 0 360 145" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M175 34 C238 31, 296 17, 342 2 L333 16 C288 33, 230 45, 166 46 Z" fill="#78BE20"/>
+                    <path d="M12 52 C110 56, 212 48, 286 26 L277 40 C204 62, 102 68, 4 64 Z" fill="#E31C24"/>
+                    <path d="M216 62 C256 55, 294 43, 322 27 L315 40 C286 56, 249 67, 208 73 Z" fill="#F39200"/>
+                    <text x="48" y="114" font-family="Arial Black, Inter, sans-serif" font-weight="900" font-style="italic" font-size="56" fill="#0091D5">CPFL</text>
+                    <text x="92" y="138" font-family="Inter, Arial, sans-serif" font-weight="800" font-style="italic" font-size="24" fill="#0091D5" letter-spacing="3.5">ENERGIA</text>
+                </svg>
+                <div class="border-l border-slate-200 pl-4">
+                    <span class="text-xs font-bold uppercase px-2 py-0.5 rounded bg-sky-50 cpfl-navy-text border border-sky-200">
+                        Gestão de Contratadas & Campo (Demo Online)
+                    </span>
+                    <p class="text-[11px] text-slate-500 mt-1">SGI • Visita Técnica • CSC Itinerante</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <select id="filtroCidade" onchange="filtrarDemo()" class="border border-slate-300 rounded-lg px-3 py-2 font-semibold cpfl-navy-text bg-slate-50">
+                    <option value="TODAS">Todas as Cidades (SP / RS)</option>
+                    <option value="Campinas">Campinas - SP</option>
+                    <option value="Indaiatuba">Indaiatuba - SP</option>
+                    <option value="Santos">Santos - SP</option>
+                    <option value="Porto Alegre">Porto Alegre - RS</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 w-full">
+        <section class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#003366]">
+                <span class="text-xs font-bold uppercase text-slate-500">Visitas Realizadas</span>
+                <div class="mt-2 flex items-baseline gap-2">
+                    <span id="kpiReal" class="text-3xl font-extrabold cpfl-navy-text">146</span>
+                    <span id="kpiPlan" class="text-xs text-slate-500">/ 155 planejadas</span>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#78BE20]">
+                <span class="text-xs font-bold uppercase text-slate-500">Aderência Média</span>
+                <div class="mt-2"><span id="kpiAder" class="text-3xl font-extrabold text-slate-800">88,4%</span></div>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#0091D5]">
+                <span class="text-xs font-bold uppercase text-slate-500">Modalidades Ativas</span>
+                <div class="mt-2 text-xs font-bold cpfl-navy-text">54 SGI • 62 Visitas • 30 CSC</div>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-[#E31C24]">
+                <span class="text-xs font-bold uppercase text-slate-500">Bases em Atenção</span>
+                <div class="mt-2"><span id="kpiCrit" class="text-3xl font-extrabold text-red-600">2</span></div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-base font-bold cpfl-navy-text mb-4">Evolução do Cronograma: Planejado × Realizado</h2>
+                <div class="h-72"><canvas id="graficoDemo"></canvas></div>
+            </div>
+            <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-base font-bold cpfl-navy-text mb-3">Mapa Geográfico de Cidades & Regiões</h2>
+                <div id="mapaOperacional" class="border border-slate-300"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const bases = [
+            { cidade: 'Campinas', uf: 'SP', regiao: 'Região Norte - Barão Geraldo', empresa: 'Rede Energia Ltda', lat: -22.8208, lng: -47.0805, plan: 45, real: 42, ader: 78.5 },
+            { cidade: 'Indaiatuba', uf: 'SP', regiao: 'Base Operacional Indaiatuba', empresa: 'TecnoGrid Manutenção', lat: -23.0903, lng: -47.2181, plan: 38, real: 37, ader: 92.4 },
+            { cidade: 'Santos', uf: 'SP', regiao: 'Base Cubatão / Baixada', empresa: 'Litoral Power Infra', lat: -23.8950, lng: -46.4253, plan: 40, real: 37, ader: 79.1 },
+            { cidade: 'Porto Alegre', uf: 'RS', regiao: 'Região Metropolitana RGE', empresa: 'SulRedes Operações', lat: -30.0346, lng: -51.2177, plan: 32, real: 30, ader: 91.0 }
+        ];
+
+        const mapa = L.map('mapaOperacional').setView([-24.5, -48.5], 5);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}').addTo(mapa);
+        const camada = L.layerGroup().addTo(mapa);
+
+        new Chart(document.getElementById('graficoDemo'), {
+            type: 'bar',
+            data: {
+                labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov'],
+                datasets: [
+                    { label: 'Planejado', data: [12, 14, 15, 14, 16, 14, 15, 14, 15, 14, 12], backgroundColor: '#CBD5E1', borderRadius: 4 },
+                    { label: 'Realizado', data: [12, 13, 15, 13, 15, 14, 14, 14, 14, 12, 10], backgroundColor: '#0091D5', borderRadius: 4 },
+                    { label: 'Aderência %', data: [84, 85, 86, 85, 87, 88, 89, 88, 90, 91, 90], type: 'line', borderColor: '#78BE20', yAxisID: 'y1' }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y1: { position: 'right', min: 50, max: 100, grid: { drawOnChartArea: false } } } }
+        });
+
+        function filtrarDemo() {
+            const cid = document.getElementById('filtroCidade').value;
+            const lista = cid === 'TODAS' ? bases : bases.filter(b => b.cidade === cid);
+            camada.clearLayers();
+            const bounds = [];
+            lista.forEach(b => {
+                const cor = b.ader >= 85 ? '#78BE20' : '#E31C24';
+                L.circleMarker([b.lat, b.lng], { radius: 10, fillColor: cor, color: '#003366', weight: 2.5, fillOpacity: 0.9 })
+                 .bindPopup(`<strong>${b.cidade}/${b.uf} — ${b.regiao}</strong><br>${b.empresa}<br>Aderência: <strong>${b.ader}%</strong>`)
+                 .addTo(camada);
+                bounds.push([b.lat, b.lng]);
+            });
+            mapa.fitBounds(bounds, { padding: [35, 35], maxZoom: cid === 'TODAS' ? 6 : 11 });
+            document.getElementById('kpiReal').innerText = lista.reduce((a, b) => a + b.real, 0);
+            document.getElementById('kpiPlan').innerText = `/ ${lista.reduce((a, b) => a + b.plan, 0)} planejadas`;
+            document.getElementById('kpiAder').innerText = (lista.reduce((a, b) => a + b.ader, 0) / lista.length).toFixed(1) + '%';
+            document.getElementById('kpiCrit').innerText = lista.filter(b => b.ader < 80).length;
+        }
+        filtrarDemo();
+    </script>
+</body>
+</html>
